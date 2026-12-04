@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Inscription aux créneaux de disponibilité du dimanche.">
+    <title>Rotation des dimanches</title>
+    <style>
+        :root {
+            color-scheme: dark;
+            --page: #090909;
+            --surface: #171717;
+            --surface-raised: #202020;
+            --line: #454545;
+            --text: #f7f3f3;
+            --muted: #c4b8b8;
+            --red: #e32636;
+            --red-dark: #8d101b;
+            --green: #64d99b;
+            --warning: #ffd166;
+        }
+
+        * { box-sizing: border-box; }
+        body {
+            min-height: 100vh;
+            margin: 0;
+            background: linear-gradient(135deg, #050505 0%, #260609 48%, #a70e1c 100%);
+            background-attachment: fixed;
+            color: var(--text);
+            font-family: "Segoe UI", Tahoma, sans-serif;
+        }
+        header { padding: 28px 18px 22px; border-bottom: 1px solid rgba(255,255,255,.16); }
+        .header-inner, main { width: min(1120px, 100%); margin: 0 auto; }
+        .header-inner { display: grid; grid-template-columns: clamp(76px, 11vw, 120px) minmax(0, 1fr) clamp(76px, 11vw, 120px); align-items: center; gap: 20px; text-align: center; }
+        .header-logo { display: block; width: 100%; aspect-ratio: 1; justify-self: center; border: 1px solid rgba(255,255,255,.2); border-radius: 6px; background: #000; object-fit: cover; }
+        .header-copy { min-width: 0; }
+        h1 { margin: 0; font-size: clamp(1.7rem, 4vw, 2.4rem); }
+        header p { margin: 8px 0 0; color: #f1dfe1; }
+        main { padding: 20px 16px 48px; }
+        .panel {
+            margin-bottom: 16px;
+            padding: 18px;
+            border: 1px solid rgba(255,255,255,.16);
+            border-radius: 10px;
+            background: rgba(15,15,15,.9);
+            box-shadow: 0 10px 28px rgba(0,0,0,.2);
+        }
+        .panel h2 { margin: 0 0 12px; font-size: 1.15rem; }
+        .notice { margin: 0; color: var(--muted); line-height: 1.55; }
+        .notice strong { color: var(--warning); }
+        .toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+        .field { display: flex; flex: 1 1 210px; flex-direction: column; gap: 6px; }
+        label { font-weight: 650; }
+        input, select, button {
+            min-height: 42px;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            padding: 9px 11px;
+            font: inherit;
+        }
+        input, select { background: #101010; color: var(--text); }
+        input[type="checkbox"] { min-height: auto; width: 20px; height: 20px; accent-color: var(--red); }
+        button { border-color: var(--red); background: var(--red-dark); color: #fff; font-weight: 650; cursor: pointer; }
+        button:hover { background: #b91524; }
+        button.secondary { border-color: var(--line); background: var(--surface-raised); }
+        button.secondary:hover { background: #303030; }
+        button:disabled { opacity: .55; cursor: not-allowed; }
+        .notification-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+        .notification-actions [hidden], #notifyHelp[hidden] { display: none; }
+        #status { min-height: 1.4em; margin: 12px 0 0; color: var(--green); }
+        #status.error { color: #ff9a9a; }
+        .filter-row { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+        #dateCount { margin: 0 0 2px auto; color: var(--muted); }
+        #sundayList { display: grid; gap: 12px; }
+        .sunday-card { overflow: hidden; border: 1px solid #d8e0dc; border-radius: 6px; background: #fff; }
+        .sunday-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 12px 15px; border-bottom: 1px solid #d8e0dc; background: #e5f1e9; }
+        .sunday-heading h2 { margin: 0; color: #28634e; font-size: 1.05rem; text-transform: capitalize; }
+        .sunday-hours { color: #62717d; font-size: .82rem; white-space: nowrap; }
+        .date-summary { display: grid; gap: 7px; min-width: 0; }
+        .availability-summary { display: flex; flex-wrap: wrap; gap: 6px; }
+        .summary-pill { display: inline-flex; align-items: center; padding: 4px 9px; border: 1px solid #b9d8c4; border-radius: 999px; background: #fff; color: #245c45; font-size: .78rem; font-weight: 700; line-height: 1.35; }
+        .summary-empty { color: #62717d; font-size: .8rem; }
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; min-width: 660px; border-collapse: collapse; color: #202b36; font-size: .85rem; }
+        th, td { min-width: 72px; padding: 7px 5px; border-right: 1px solid #e6ebe8; border-bottom: 1px solid #e6ebe8; text-align: center; }
+        thead th { background: #f3f6f4; color: #45545f; font-weight: 700; }
+        tbody tr:last-child th, tbody tr:last-child td { border-bottom: 0; }
+        th:first-child { position: sticky; left: 0; min-width: 130px; text-align: left; }
+        thead th:first-child { z-index: 1; background: #f3f6f4; }
+        tbody th:first-child { background: #fff; }
+        .availability-checkbox { width: 19px; height: 19px; margin: 0; accent-color: #28634e; cursor: pointer; vertical-align: middle; }
+        .available-mark { color: #28634e; font-weight: 800; }
+        .empty-mark { color: #a5afb5; }
+        .table-empty { padding: 18px; color: #62717d; text-align: center; }
+        .empty-state { padding: 24px; border: 1px dashed var(--line); border-radius: 8px; color: var(--muted); text-align: center; }
+        details.admin-panel summary { cursor: pointer; font-weight: 700; }
+        details.admin-panel[open] summary { margin-bottom: 14px; }
+        .admin-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+        .admin-form { display: grid; align-content: start; gap: 9px; padding: 14px; border: 1px solid var(--line); border-radius: 8px; }
+        .admin-form h3 { margin: 0 0 2px; font-size: 1rem; }
+        .admin-form button { margin-top: 3px; }
+        .admin-help { margin: 12px 0 0; color: var(--muted); font-size: .88rem; line-height: 1.5; }
+
+        @media (max-width: 680px) {
+            header { padding: 18px 12px; }
+            .header-inner { grid-template-columns: 58px minmax(0, 1fr) 58px; gap: 10px; }
+            .header-logo { width: 58px; }
+            h1 { font-size: clamp(1.2rem, 5vw, 1.7rem); }
+            header p { font-size: .82rem; }
+            .sunday-heading { align-items: flex-start; flex-direction: column; gap: 3px; }
+            .admin-grid { grid-template-columns: 1fr; }
+            #dateCount { flex: 1 0 100%; margin: 0; }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="header-inner">
+            <img class="header-logo" src="logo%202026.JPG" alt="Logo USG Musculation Gravelines">
+            <div class="header-copy">
+                <h1>Rotation des dimanches</h1>
+                <p>Disponibilités du dimanche · de 09h00 à 12h00 · créneaux de 30 minutes</p>
+            </div>
+            <img class="header-logo" src="logo%202026.JPG" alt="" aria-hidden="true">
+        </div>
+    </header>
+    <main>
+        <section class="panel" aria-labelledby="shareTitle">
+            <h2 id="shareTitle">Enregistrement des inscriptions</h2>
+            <p class="notice">
+                Les disponibilités et la liste des prénoms sont enregistrées dans ce navigateur et ne sont pas synchronisées automatiquement entre appareils.
+                <strong>Le choix d’un prénom n’authentifie pas la personne.</strong>
+            </p>
+            <div class="notification-actions">
+                <button id="notifyAdminButton" class="secondary" type="button" hidden>Préparer le courriel à l’administrateur</button>
+                <button id="clearNotificationButton" class="secondary" type="button" hidden>J’ai envoyé le courriel</button>
+            </div>
+            <p id="notifyHelp" class="admin-help" hidden>
+                Le brouillon inclut les dates, les prénoms et les créneaux modifiés. Après l’envoi, cliquez sur « J’ai envoyé le courriel » pour effacer le suivi.
+            </p>
+            <p id="status" role="status" aria-live="polite"></p>
+        </section>
+
+        <section class="panel" aria-labelledby="signupTitle">
+            <h2 id="signupTitle">Choisir votre prénom</h2>
+            <div class="toolbar">
+                <div class="field">
+                    <label for="readerSelect">Votre prénom</label>
+                    <select id="readerSelect">
+                        <option value="">Choisir un prénom</option>
+                    </select>
+                </div>
+                <p id="dateCount"></p>
+            </div>
+        </section>
+
+        <section class="panel" aria-labelledby="filterTitle">
+            <h2 id="filterTitle">Afficher les dimanches</h2>
+            <div class="filter-row">
+                <div class="field">
+                    <label for="yearFilter">Année</label>
+                    <select id="yearFilter"></select>
+                </div>
+                <div class="field">
+                    <label for="monthFilter">Mois</label>
+                    <select id="monthFilter"></select>
+                </div>
+            </div>
+        </section>
+
+        <section id="sundayList" aria-live="polite"></section>
+
+        <details class="panel admin-panel">
+            <summary>Administration de la liste des prénoms</summary>
+            <div class="admin-grid">
+                <form id="addNameForm" class="admin-form">
+                    <h3>Ajouter un prénom</h3>
+                    <label for="newName">Nouveau prénom</label>
+                    <input id="newName" type="text" maxlength="50" autocomplete="off" required>
+                    <label for="addPassword">Mot de passe administrateur</label>
+                    <input id="addPassword" type="password" autocomplete="current-password" required>
+                    <button type="submit">Valider l’ajout</button>
+                </form>
+                <form id="removeNameForm" class="admin-form">
+                    <h3>Supprimer un prénom</h3>
+                    <label for="nameToRemove">Prénom à supprimer</label>
+                    <select id="nameToRemove" required></select>
+                    <label for="removePassword">Mot de passe administrateur</label>
+                    <input id="removePassword" type="password" autocomplete="current-password" required>
+                    <button type="submit">Valider la suppression</button>
+                </form>
+            </div>
+            <p class="admin-help">
+                Le mot de passe protège les actions dans cette page statique, mais n’est pas une authentification serveur.
+                Les modifications de la liste sont incluses dans les fichiers JSON exportés.
+            </p>
+        </details>
+    </main>
+
+    <script>
+        const storageKey = 'usg_rotation_dimanches_v1';
+        const dataFormat = 'usg-rotation-dimanches';
+        const adminPassword = 'USGmusculation';
+        const adminEmail = 'president.usg.musculation@outlook.fr';
+        const defaultNames = ['Yann', 'Jacky', 'Sarah', 'Dominique', 'Stéphane', 'Claude', 'Madjid', 'Carole'];
+        const slotStarts = ['09:00', '09:30', '10:00', '10:30', '11:00', '11:30'];
+        const months = [
+            'janvier', 'février', 'mars', 'avril', 'mai', 'juin',
+            'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'
+        ];
+        const sundays = buildSundays();
+        const sundayKeys = new Set(sundays.map(date => date.key));
+        let data = createEmptyData();
+        let selectedName = '';
+
+        function buildSundays() {
+            const dates = [];
+            const current = new Date(2026, 11, 6);
+            const end = new Date(2031, 11, 31);
+            while (current <= end) {
+                if (current.getDay() === 0) {
+                    const year = current.getFullYear();
+                    const month = String(current.getMonth() + 1).padStart(2, '0');
+                    const day = String(current.getDate()).padStart(2, '0');
+                    dates.push({ key: `${year}-${month}-${day}`, date: new Date(current) });
+                }
+                current.setDate(current.getDate() + 1);
+            }
+            return dates;
+        }
+
+        function createEmptyData() {
+            return {
+                format: dataFormat,
+                version: 1,
+                readerNames: [...defaultNames],
+                availability: {},
+                pendingChanges: [],
+                notificationPending: false,
+                notificationPrepared: false
+            };
+        }
+
+        function cleanNames(names) {
+            if (!Array.isArray(names)) throw new Error('La liste des prénoms du fichier est invalide.');
+            const unique = new Map();
+            names.forEach(name => {
+                if (typeof name !== 'string') return;
+                const clean = name.trim().slice(0, 50);
+                const key = clean.toLocaleLowerCase('fr-FR');
+                if (clean && !unique.has(key)) unique.set(key, clean);
+            });
+            return [...unique.values()];
+        }
+
+        function validateData(value) {
+            if (!value || typeof value !== 'object' || value.format !== dataFormat || value.version !== 1) {
+                throw new Error('Ce fichier n’est pas un export valide de la rotation des dimanches.');
+            }
+            const readerNames = cleanNames(value.readerNames);
+            if (!readerNames.length) throw new Error('Le fichier doit contenir au moins un prénom.');
+            if (!value.availability || typeof value.availability !== 'object' || Array.isArray(value.availability)) {
+                throw new Error('Les disponibilités du fichier sont invalides.');
+            }
+
+            const allowedNames = new Set(readerNames.map(name => name.toLocaleLowerCase('fr-FR')));
+            const availability = {};
+            Object.entries(value.availability).forEach(([dateKey, slots]) => {
+                if (!sundayKeys.has(dateKey) || !slots || typeof slots !== 'object' || Array.isArray(slots)) return;
+                availability[dateKey] = {};
+                slotStarts.forEach(slot => {
+                    const names = Array.isArray(slots[slot]) ? slots[slot] : [];
+                    availability[dateKey][slot] = [...new Set(names
+                        .filter(name => typeof name === 'string')
+                        .map(name => name.trim())
+                        .filter(name => allowedNames.has(name.toLocaleLowerCase('fr-FR'))
+                            && readerNames.some(allowed => allowed.toLocaleLowerCase('fr-FR') === name.toLocaleLowerCase('fr-FR'))))];
+                });
+            });
+            const pendingChanges = Array.isArray(value.pendingChanges)
+                ? value.pendingChanges.filter(change =>
+                    change
+                    && sundayKeys.has(change.dateKey)
+                    && typeof change.name === 'string'
+                    && change.name.trim()
+                    && slotStarts.includes(change.slot)
+                    && ['added', 'removed'].includes(change.action))
+                    .map(change => ({
+                        dateKey: change.dateKey,
+                        name: change.name.trim().slice(0, 50),
+                        slot: change.slot,
+                        action: change.action
+                    }))
+                : [];
+            return {
+                format: dataFormat,
+                version: 1,
+                readerNames,
+                availability,
+                pendingChanges,
+                notificationPending: value.notificationPending === true || pendingChanges.length > 0,
+                notificationPrepared: value.notificationPrepared === true
+            };
+        }
+
+        function loadLocalData() {
+            const saved = localStorage.getItem(storageKey);
+            if (!saved) return createEmptyData();
+            return validateData(JSON.parse(saved));
+        }
+
+        function persist(nextData, message) {
+            try {
+                const validated = validateData(nextData);
+                localStorage.setItem(storageKey, JSON.stringify(validated));
+                data = validated;
+                render();
+                setStatus(message);
+                return true;
+            } catch (error) {
+                setStatus(`Enregistrement impossible : ${error.message}`, true);
+                return false;
+            }
+        }
+
+        function cloneData() {
+            return JSON.parse(JSON.stringify(data));
+        }
+
+        function setStatus(message, isError = false) {
+            const status = document.getElementById('status');
+            status.textContent = message;
+            status.classList.toggle('error', isError);
+        }
+
+        function populateNameSelects() {
+            const readerSelect = document.getElementById('readerSelect');
+            const removeSelect = document.getElementById('nameToRemove');
+            readerSelect.replaceChildren(new Option('Choisir un prénom', ''));
+            removeSelect.replaceChildren(new Option('Choisir un prénom', ''));
+            data.readerNames.forEach(name => {
+                readerSelect.add(new Option(name, name));
+                removeSelect.add(new Option(name, name));
+            });
+            if (data.readerNames.includes(selectedName)) readerSelect.value = selectedName;
+            else selectedName = '';
+        }
+
+        function populateFilters() {
+            const yearFilter = document.getElementById('yearFilter');
+            const monthFilter = document.getElementById('monthFilter');
+            yearFilter.replaceChildren(new Option('Toutes les années', 'all'));
+            for (let year = 2026; year <= 2031; year++) yearFilter.add(new Option(String(year), String(year)));
+            monthFilter.replaceChildren(new Option('Tous les mois', 'all'));
+            months.forEach((month, index) => monthFilter.add(new Option(month[0].toLocaleUpperCase('fr-FR') + month.slice(1), String(index + 1).padStart(2, '0'))));
+            yearFilter.value = '2026';
+            monthFilter.value = '12';
+        }
+
+        function getVisibleSundays() {
+            const year = document.getElementById('yearFilter').value;
+            const month = document.getElementById('monthFilter').value;
+            return sundays.filter(({ key }) =>
+                (year === 'all' || key.slice(0, 4) === year)
+                && (month === 'all' || key.slice(5, 7) === month));
+        }
+
+        function groupSlotRanges(slotIndexes) {
+            if (!slotIndexes.length) return [];
+            const sortedIndexes = [...new Set(slotIndexes)].sort((left, right) => left - right);
+            const ranges = [];
+            let rangeStart = sortedIndexes[0];
+            let rangeEnd = sortedIndexes[0];
+            sortedIndexes.slice(1).forEach(index => {
+                if (index === rangeEnd + 1) {
+                    rangeEnd = index;
+                    return;
+                }
+                ranges.push([rangeStart, rangeEnd]);
+                rangeStart = index;
+                rangeEnd = index;
+            });
+            ranges.push([rangeStart, rangeEnd]);
+            return ranges;
+        }
+
+        function formatSlotRange([start, end]) {
+            const formatTime = time => time.replace(':', 'h');
+            return `de ${formatTime(slotStarts[start])} à ${formatTime(slotStarts[end + 1] || '12:00')}`;
+        }
+
+        function summarizeSunday(key) {
+            return data.readerNames.flatMap(name => {
+                const filledSlots = slotStarts
+                    .map((slot, index) => (data.availability[key]?.[slot] || []).includes(name) ? index : -1)
+                    .filter(index => index !== -1);
+                if (!filledSlots.length) return [];
+
+                const periods = groupSlotRanges(filledSlots).map(formatSlotRange);
+                const durationMinutes = filledSlots.length * 30;
+                const hours = Math.floor(durationMinutes / 60);
+                const minutes = durationMinutes % 60;
+                const duration = minutes ? `${hours} h ${minutes.toString().padStart(2, '0')} min` : `${hours} h`;
+                return [{ name, text: `${name} · ${periods.join(', ')} (${duration})` }];
+            });
+        }
+
+        function formatPendingChanges(changes) {
+            const groupedChanges = new Map();
+            changes.forEach(change => {
+                const key = JSON.stringify([change.dateKey, change.name, change.action]);
+                if (!groupedChanges.has(key)) {
+                    groupedChanges.set(key, { ...change, slotIndexes: new Set() });
+                }
+                groupedChanges.get(key).slotIndexes.add(slotStarts.indexOf(change.slot));
+            });
+
+            return [...groupedChanges.values()]
+                .sort((left, right) =>
+                    left.dateKey.localeCompare(right.dateKey)
+                    || left.name.localeCompare(right.name, 'fr-FR')
+                    || left.action.localeCompare(right.action))
+                .map(change => {
+                    const date = new Date(`${change.dateKey}T12:00:00`);
+                    const dateLabel = date.toLocaleDateString('fr-FR', {
+                        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+                    });
+                    const capitalizedDate = dateLabel.charAt(0).toLocaleUpperCase('fr-FR') + dateLabel.slice(1);
+                    const action = change.action === 'added' ? "s'est ajouté" : 'a retiré sa disponibilité';
+                    const ranges = groupSlotRanges([...change.slotIndexes]).map(formatSlotRange);
+                    return `${capitalizedDate} : ${change.name} ${action} ${ranges.join(' et ')}`;
+                });
+        }
+
+        function buildNotificationBody(changes) {
+            const introduction = 'Bonjour, voici les modifications apportées au planning des dimanches.';
+            const details = formatPendingChanges(changes);
+            return details.length
+                ? `${introduction}\n\n${details.map(detail => `- ${detail}`).join('\n')}`
+                : `${introduction}\n\nAucune modification détaillée n’est enregistrée dans le suivi.`;
+        }
+
+        function render() {
+            populateNameSelects();
+            document.getElementById('notifyAdminButton').hidden = !data.notificationPending;
+            document.getElementById('clearNotificationButton').hidden = !data.notificationPrepared || !data.notificationPending;
+            document.getElementById('notifyHelp').hidden = !data.notificationPending;
+            const visibleSundays = getVisibleSundays();
+            const list = document.getElementById('sundayList');
+            document.getElementById('dateCount').textContent =
+                `${sundays.length} dimanches au total · ${visibleSundays.length} affiché(s)`;
+            list.replaceChildren();
+
+            if (!visibleSundays.length) {
+                const empty = document.createElement('p');
+                empty.className = 'empty-state';
+                empty.textContent = 'Aucun dimanche ne correspond à ces filtres.';
+                list.append(empty);
+                return;
+            }
+
+            visibleSundays.forEach(({ key, date }) => {
+                const card = document.createElement('article');
+                card.className = 'sunday-card';
+                const sundayHeading = document.createElement('div');
+                sundayHeading.className = 'sunday-heading';
+                const headingTitle = document.createElement('h2');
+                headingTitle.textContent = date.toLocaleDateString('fr-FR', {
+                    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+                });
+                const dateSummary = document.createElement('div');
+                dateSummary.className = 'date-summary';
+                dateSummary.append(headingTitle);
+                const summaryList = document.createElement('div');
+                summaryList.className = 'availability-summary';
+                const summaries = summarizeSunday(key);
+                if (summaries.length) {
+                    summaries.forEach(summary => {
+                        const pill = document.createElement('span');
+                        pill.className = 'summary-pill';
+                        pill.textContent = summary.text;
+                        summaryList.append(pill);
+                    });
+                } else {
+                    const emptySummary = document.createElement('span');
+                    emptySummary.className = 'summary-empty';
+                    emptySummary.textContent = 'Aucun créneau rempli';
+                    summaryList.append(emptySummary);
+                }
+                dateSummary.append(summaryList);
+                const hours = document.createElement('span');
+                hours.className = 'sunday-hours';
+                hours.textContent = 'Horaires : 09h00 - 12h00';
+                sundayHeading.append(dateSummary, hours);
+                card.append(sundayHeading);
+
+                const tableWrap = document.createElement('div');
+                tableWrap.className = 'table-wrap';
+                const table = document.createElement('table');
+                const thead = document.createElement('thead');
+                const headerRow = document.createElement('tr');
+                const agentHeader = document.createElement('th');
+                agentHeader.scope = 'col';
+                agentHeader.textContent = 'Agent';
+                headerRow.append(agentHeader);
+                slotStarts.forEach(slot => {
+                    const timeHeader = document.createElement('th');
+                    timeHeader.scope = 'col';
+                    timeHeader.textContent = slot.replace(':', 'h');
+                    headerRow.append(timeHeader);
+                });
+                thead.append(headerRow);
+
+                const tbody = document.createElement('tbody');
+                const bookedNames = data.readerNames.filter(name =>
+                    slotStarts.some(slot => (data.availability[key]?.[slot] || []).includes(name)));
+                const visibleRows = bookedNames.map(name => ({ name, isEditor: false }));
+                if (selectedName && !bookedNames.includes(selectedName)) {
+                    visibleRows.push({ name: 'Ajouter mes créneaux', isEditor: true });
+                }
+
+                if (!visibleRows.length) {
+                    const emptyRow = document.createElement('tr');
+                    const emptyCell = document.createElement('td');
+                    emptyCell.className = 'table-empty';
+                    emptyCell.colSpan = slotStarts.length + 1;
+                    emptyCell.textContent = 'Aucune présence indiquée. Choisissez un prénom pour ajouter vos créneaux.';
+                    emptyRow.append(emptyCell);
+                    tbody.append(emptyRow);
+                }
+
+                visibleRows.forEach(({ name, isEditor }) => {
+                    const row = document.createElement('tr');
+                    const agent = document.createElement('th');
+                    agent.scope = 'row';
+                    agent.textContent = name;
+                    row.append(agent);
+
+                    slotStarts.forEach(slot => {
+                        const cell = document.createElement('td');
+                        const isAvailable = !isEditor && (data.availability[key]?.[slot] || []).includes(name);
+                        if (isEditor || name === selectedName) {
+                            const checkbox = document.createElement('input');
+                            checkbox.type = 'checkbox';
+                            checkbox.className = 'availability-checkbox';
+                            checkbox.checked = isAvailable;
+                            checkbox.setAttribute('aria-label', `Disponibilité de ${selectedName} le ${headingTitle.textContent}, à ${slot.replace(':', 'h')}`);
+                            checkbox.addEventListener('change', () => toggleAvailability(key, slot));
+                            cell.append(checkbox);
+                        } else {
+                            cell.textContent = isAvailable ? '✓' : '—';
+                            cell.className = isAvailable ? 'available-mark' : 'empty-mark';
+                        }
+                        row.append(cell);
+                    });
+                    tbody.append(row);
+                });
+
+                table.append(thead, tbody);
+                tableWrap.append(table);
+                card.append(tableWrap);
+                list.append(card);
+            });
+        }
+
+        function toggleAvailability(dateKey, slot) {
+            if (!selectedName) return;
+            const nextData = cloneData();
+            nextData.availability[dateKey] ||= {};
+            nextData.availability[dateKey][slot] ||= [];
+            const currentNames = nextData.availability[dateKey][slot];
+            const nameIndex = currentNames.indexOf(selectedName);
+            const action = nameIndex === -1 ? 'added' : 'removed';
+            if (action === 'added') currentNames.push(selectedName);
+            else currentNames.splice(nameIndex, 1);
+            if (!currentNames.length) delete nextData.availability[dateKey][slot];
+            if (!Object.keys(nextData.availability[dateKey]).length) delete nextData.availability[dateKey];
+            nextData.pendingChanges.push({ dateKey, name: selectedName, slot, action });
+            nextData.notificationPending = true;
+            nextData.notificationPrepared = false;
+            persist(nextData, 'Disponibilité enregistrée dans ce navigateur.');
+        }
+
+        function checkAdminPassword(input) {
+            if (input.value === adminPassword) return true;
+            setStatus('Mot de passe administrateur incorrect.', true);
+            input.focus();
+            return false;
+        }
+
+        document.getElementById('readerSelect').addEventListener('change', event => {
+            selectedName = event.target.value;
+            render();
+        });
+
+        document.getElementById('yearFilter').addEventListener('change', render);
+        document.getElementById('monthFilter').addEventListener('change', render);
+
+        document.getElementById('addNameForm').addEventListener('submit', event => {
+            event.preventDefault();
+            const nameInput = document.getElementById('newName');
+            const passwordInput = document.getElementById('addPassword');
+            if (!checkAdminPassword(passwordInput)) return;
+            const name = nameInput.value.trim();
+            if (!name) {
+                setStatus('Saisissez un prénom.', true);
+                nameInput.focus();
+                return;
+            }
+            if (data.readerNames.some(existing => existing.toLocaleLowerCase('fr-FR') === name.toLocaleLowerCase('fr-FR'))) {
+                setStatus('Ce prénom est déjà dans la liste.', true);
+                nameInput.focus();
+                return;
+            }
+            const nextData = cloneData();
+            nextData.readerNames.push(name);
+            if (persist(nextData, `Le prénom « ${name} » a été ajouté à la liste.`)) {
+                event.target.reset();
+            }
+        });
+
+        document.getElementById('removeNameForm').addEventListener('submit', event => {
+            event.preventDefault();
+            const nameInput = document.getElementById('nameToRemove');
+            const passwordInput = document.getElementById('removePassword');
+            if (!checkAdminPassword(passwordInput)) return;
+            const name = nameInput.value;
+            if (!name) {
+                setStatus('Choisissez le prénom à supprimer.', true);
+                nameInput.focus();
+                return;
+            }
+            if (data.readerNames.length <= 1) {
+                setStatus('La liste doit conserver au moins un prénom.', true);
+                return;
+            }
+            const signupCount = Object.values(data.availability).reduce((total, slots) =>
+                total + Object.values(slots).filter(names => names.includes(name)).length, 0);
+            const confirmation = signupCount
+                ? `Supprimer « ${name} » et ses disponibilités sur ${signupCount} créneau(x) ?`
+                : `Supprimer « ${name} » de la liste ?`;
+            if (!window.confirm(confirmation)) return;
+
+            const nextData = cloneData();
+            nextData.readerNames = nextData.readerNames.filter(existing => existing !== name);
+            Object.keys(nextData.availability).forEach(dateKey => {
+                Object.keys(nextData.availability[dateKey]).forEach(slot => {
+                    if (nextData.availability[dateKey][slot].includes(name)) {
+                        nextData.pendingChanges.push({ dateKey, name, slot, action: 'removed' });
+                    }
+                    nextData.availability[dateKey][slot] =
+                        nextData.availability[dateKey][slot].filter(existing => existing !== name);
+                    if (!nextData.availability[dateKey][slot].length) delete nextData.availability[dateKey][slot];
+                });
+                if (!Object.keys(nextData.availability[dateKey]).length) delete nextData.availability[dateKey];
+            });
+            if (signupCount) {
+                nextData.notificationPending = true;
+                nextData.notificationPrepared = false;
+            }
+            if (persist(nextData, `Le prénom « ${name} » et ses disponibilités ont été supprimés.`)) {
+                event.target.reset();
+                if (selectedName === name) {
+                    selectedName = '';
+                    render();
+                }
+            }
+        });
+
+        document.getElementById('notifyAdminButton').addEventListener('click', () => {
+            const subject = encodeURIComponent('Modification planning dimanche');
+            const body = encodeURIComponent(buildNotificationBody(data.pendingChanges));
+            const nextData = cloneData();
+            nextData.notificationPrepared = true;
+            persist(nextData, 'Brouillon préparé. Envoyez-le puis confirmez ci-dessous pour effacer le suivi.');
+            window.location.href = `mailto:${adminEmail}?subject=${subject}&body=${body}`;
+        });
+
+        document.getElementById('clearNotificationButton').addEventListener('click', () => {
+            if (!window.confirm('Confirmez-vous que le courriel a bien été envoyé ? Le suivi des modifications sera effacé.')) return;
+            const nextData = cloneData();
+            nextData.pendingChanges = [];
+            nextData.notificationPending = false;
+            nextData.notificationPrepared = false;
+            persist(nextData, 'Suivi des modifications effacé.');
+        });
+
+        try {
+            data = loadLocalData();
+        } catch (error) {
+            data = createEmptyData();
+            setStatus(`Données locales illisibles : ${error.message}.`, true);
+        }
+        populateFilters();
+        render();
+        if (!document.getElementById('status').textContent) {
+            setStatus(`${sundays.length} dimanches disponibles, du 6 décembre 2026 au ${sundays.at(-1).date.toLocaleDateString('fr-FR')}.`);
+        }
+    </script>
+</body>
+</html>
